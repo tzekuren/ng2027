@@ -1,0 +1,133 @@
+Вот весь код: выделите всё в старом `index.html`, удалите и вставьте этот.
+
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новогодние пазлы 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0b1f4d;--snow:#f4f9ff;--gold:#ffd36b;--red:#c8243f;--green:#13714f;--blue:#2456a8}
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;text-align:center;font-family:Nunito,sans-serif;color:var(--snow);background:linear-gradient(#07122f,var(--night) 60%,#31589a) fixed;overflow-x:hidden}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+.garland{width:100%;display:flex;justify-content:space-around;height:34px;border-top:3px solid #1d3b2c}
+.garland i{width:14px;height:22px;margin-top:3px;border-radius:50%;background:var(--c);box-shadow:0 0 16px 3px var(--c);animation:blink 2s infinite alternate}
+.garland i:nth-child(3n){--c:#ff4d6d}.garland i:nth-child(3n+1){--c:#ffd36b;animation-delay:.7s}.garland i:nth-child(3n+2){--c:#4de3a0;animation-delay:1.4s}
+@keyframes blink{to{opacity:.35}}
+h1{font:400 clamp(2rem,5vw,3.2rem) Lobster,cursive;color:var(--gold);text-shadow:0 3px 0 #7a3b12,0 0 24px #ffb83b88}
+#level{font-size:1.2rem;margin:4px 0 14px}
+.board{position:relative;width:min(1000px,94vw,115vh);aspect-ratio:16/9;background:#122b5e center/cover;border:8px solid var(--red);border-radius:18px;outline:3px solid var(--gold);box-shadow:0 18px 50px #0008;overflow:hidden}
+#grid{display:grid;grid-template:repeat(6,1fr)/repeat(10,1fr);width:100%;height:100%}
+.tile{position:relative;border:1px solid #fff5;background:var(--green);color:#fff;font:900 clamp(.7rem,2vw,1.3rem) Nunito,sans-serif;text-shadow:0 2px 3px #0008;cursor:pointer;transition:opacity .4s,transform .4s}
+.tile::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 45%,#ffd36b55 45% 55%,transparent 55%)}
+.tile span{position:relative}
+.tile:nth-child(odd){background:var(--red)}
+.tile:nth-child(3n){background:var(--blue)}
+.tile:hover,.tile:focus-visible{filter:brightness(1.3);outline:3px solid var(--gold);outline-offset:-3px}
+.tile.open{opacity:0;transform:scale(.4) rotate(20deg);pointer-events:none}
+#title{min-height:3.4rem;margin-top:12px;font:400 clamp(1.6rem,4vw,2.6rem) Lobster,cursive;color:var(--gold);text-shadow:0 0 18px #ffb83b}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:8px 12px}
+button.btn{font:900 1rem Nunito,sans-serif;color:#fff;background:var(--blue);border:2px solid #fff8;border-radius:40px;padding:12px 24px;cursor:pointer;box-shadow:0 4px 0 #0006}
+button.btn:active{transform:translateY(3px);box-shadow:none}
+button.main{background:var(--red);border-color:var(--gold)}
+button.reset{background:transparent;font-size:.8rem;padding:6px 14px;box-shadow:none}
+footer{margin-top:auto;width:100%;padding:36px 10px 10px;font-size:.85rem;color:#17325f;background:radial-gradient(120% 100% at 50% 100%,var(--snow) 62%,transparent 63%)}
+.trees{font-size:2.4rem;letter-spacing:12px}
+#win{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#07122ff5;font-size:1.4rem;padding:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="garland" id="garland"></div>
+<h1>Угадай новогодний мультик</h1>
+<div id="level"></div>
+<div class="board" id="board"><div id="grid"></div></div>
+<div id="title" aria-live="polite"></div>
+<div class="controls">
+  <button class="btn" onclick="go(level-1)">Назад</button>
+  <button class="btn main" onclick="revealAll()">🎁 Посмотреть картинку</button>
+  <button class="btn" onclick="go(level+1)">Следующий мультик</button>
+</div>
+<button class="btn reset" onclick="if(confirm('Начать игру заново?'))reset()">Начать заново</button>
+<footer><div class="trees">🎄⛄🎄</div>Holiday Protocol by Ruslan &amp; Nastya, ver 6.0</footer>
+<div id="win">
+  <h1>НИЧОСЕ 🎉</h1>
+  <p>ВАУ, НУ ВЫ МАШИНЫ!<br>Все мультики отгаданы.</p>
+  <button class="btn main" onclick="reset()">Сыграть ещё раз</button>
+</div>
+<script>
+// Названия идут по порядку: lvl1.jpg, lvl2.jpg и так далее
+const NAMES=["Гринч","Холодное сердце","Кошмар перед Рождеством","Зима в Простоквашино","12 месяцев","Щелкунчик","Ну, погоди!","Анастасия","Снежная королева","Умка","Рождественские истории","Гарфилд","Красавица и Чудовище","Рождественский Мадагаскар","Маша и Медведь","Бэмби","Мамонтёнок","Шрэк","Ледниковый период","Балто","Хранители снов","Полярный экспресс"];
+const $=id=>document.getElementById(id);
+let level=1,opened=[];
+try{
+  level=Number(localStorage.getItem('ny_puzzle_lvl'))||1;
+  opened=JSON.parse(localStorage.getItem('ny_puzzle_revealed'))||[];
+}catch(e){}
+
+function save(){
+  try{
+    localStorage.setItem('ny_puzzle_lvl',level);
+    localStorage.setItem('ny_puzzle_revealed',JSON.stringify(opened));
+  }catch(e){}
+}
+function draw(){
+  $('win').style.display='none';
+  $('title').textContent='';
+  $('level').textContent=`Картинка ${level} из ${NAMES.length}`;
+  $('board').style.backgroundImage=`url('lvl${level}.jpg')`;
+  $('grid').innerHTML='';
+  for(let i=1;i<=60;i++){
+    const t=document.createElement('button');
+    t.className='tile'+(opened.includes(i)?' open':'');
+    t.innerHTML=`<span>${i}</span>`;
+    t.onclick=()=>{t.classList.add('open');if(!opened.includes(i))opened.push(i);save();};
+    $('grid').appendChild(t);
+  }
+}
+function revealAll(){
+  $('title').textContent=NAMES[level-1];
+  document.querySelectorAll('.tile').forEach(t=>{
+    t.style.transitionDelay=Math.random()+'s';
+    t.classList.add('open');
+  });
+  opened=Array.from({length:60},(_,i)=>i+1);
+  save();
+}
+function go(n){
+  if(n<1)return;
+  if(n>NAMES.length){$('win').style.display='flex';return;}
+  level=n;opened=[];save();draw();
+}
+function reset(){level=1;opened=[];save();draw();}
+
+$('garland').innerHTML='<i></i>'.repeat(18);
+
+const c=$('snow'),x=c.getContext('2d');
+let flakes=[];
+function resize(){
+  c.width=innerWidth;c.height=innerHeight;
+  flakes=Array.from({length:90},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*2.5+1,v:Math.random()+.4}));
+}
+function fall(){
+  x.clearRect(0,0,c.width,c.height);
+  x.fillStyle='#fffa';
+  for(const f of flakes){
+    f.y+=f.v;f.x+=Math.sin(f.y/40)*.4;
+    if(f.y>c.height)f.y=-5;
+    x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill();
+  }
+  requestAnimationFrame(fall);
+}
+addEventListener('resize',resize);
+resize();
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)fall();
+draw();
+</script>
+</body>
+</html>
+```
